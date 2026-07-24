@@ -1,0 +1,20 @@
+# Unity-generated data
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+MemoryCaptures/
+Recordings/
+
+# Local editor/cache/output locations
+.unity/
+*.unitypackage
+*.mp4
+*.mov
+*.webm
+
+# Keep the location template, not machine-specific overrides.
+.env.local

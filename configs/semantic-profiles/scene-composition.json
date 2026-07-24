@@ -1,0 +1,17 @@
+{
+  "name": "scene-composition",
+  "focus_class": "subject",
+  "minimum_component_pixels": 4,
+  "relations": [
+    { "name": "subject_to_chair", "source": "subject", "target": "chair" },
+    { "name": "subject_to_architecture", "source": "subject", "target": "wall_or_tower" }
+  ],
+  "classes": [
+    { "name": "background", "rgb": [0, 0, 0], "background": true },
+    { "name": "subject", "rgb": [255, 0, 0] },
+    { "name": "chair", "rgb": [0, 255, 255] },
+    { "name": "table", "rgb": [0, 255, 0] },
+    { "name": "wall_or_tower", "rgb": [255, 255, 0] },
+    { "name": "other_geometry", "rgb": [255, 0, 255] }
+  ]
+}

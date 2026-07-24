@@ -1,0 +1,8 @@
+# Persistent browser-auth helper for Unity CLI in a headless Docker environment.
+FROM unityci/editor:ubuntu-6000.3.20f1-base-3.2.2
+
+USER root
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dbus-x11 gnome-keyring libsecret-1-0 libsecret-tools \
+    && useradd --create-home --uid 1000 --shell /bin/bash unity \
+    && rm -rf /var/lib/apt/lists/*
