@@ -1,0 +1,18 @@
+{
+  "source": "/mnt/rest5/videing/assets/processed/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.jpg",
+  "mode": "image",
+  "profile": "configs/semantic-profiles/reading-nook-interior.example.json",
+  "keyframe": 0,
+  "proposal_source_frame": "/mnt/rest5/videing/assets/processed/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.jpg",
+  "prompts": "docs/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.exploratory-semantic.grounding-dino-proposals.json",
+  "automatic_proposals_used": true,
+  "review": "docs/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.exploratory-semantic.review.json",
+  "detector_evidence": null,
+  "evidence_audit": "docs/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.exploratory-semantic.evidence-audit.json",
+  "models": {
+    "grounding_dino_directory": "/mnt/rest5/videing/assets/processed/models/grounding-dino-tiny",
+    "sam2_config": "configs/sam2.1/sam2.1_hiera_t.yaml",
+    "sam2_checkpoint": "/mnt/rest5/videing/assets/processed/models/sam2/sam2.1_hiera_tiny.pt",
+    "device": "cuda"
+  }
+}

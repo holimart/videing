@@ -1,0 +1,38 @@
+{
+  "source": "Grounding DINO local open-vocabulary proposal; review every box before SAM2",
+  "profile": "product-composition-example",
+  "provenance": {
+    "image": "docs/reference-fixtures/product-composition-v1.png",
+    "model_directory": "/mnt/rest5/videing/assets/processed/models/grounding-dino-tiny",
+    "threshold": 0.35,
+    "text_threshold": 0.25,
+    "device": "cuda",
+    "local_files_only": true
+  },
+  "classes": [
+    {
+      "name": "product",
+      "box": [
+        611.8,
+        120.59,
+        1057.6,
+        732.48
+      ],
+      "z_order": 1,
+      "frame": 0,
+      "detector_score": 0.468788
+    },
+    {
+      "name": "label",
+      "box": [
+        707.9,
+        252.13,
+        959.31,
+        589.13
+      ],
+      "z_order": 3,
+      "frame": 0,
+      "detector_score": 0.552726
+    }
+  ]
+}

@@ -4,6 +4,8 @@ Unity scene scripting and render orchestration for making videos. Source code an
 
 For a new operator or a resumed session, start with the current-state [handoff runbook](docs/handoff.md).
 
+Open-ended improvement work follows the evidence-scored [self-direction protocol](docs/self-direction-protocol.md), which rotates new scenes, deep research, adversarial critique, and generic verification.
+
 ## Current storage state
 
 The configured external root is `/mnt/rest5/videing`; its storage tree, Unity project, Unity 6 Docker renderer, and GPU passthrough are already working. For a fresh/recovered mount, recreate its expected directories with:
@@ -54,7 +56,38 @@ Before accepting a scene or delivery render, run the deterministic model/scene p
 
 It produces JSON and Markdown reports at `$LINT_REPORT_ROOT`. See [the Unity preflight linter guide](docs/unity-preflight-linter.md) for exact rules, severity, and repairs. Each walkthrough capture additionally writes reproducible per-frame pixel statistics; see [rendered-frame quality metrics](docs/rendered-frame-quality-lints.md).
 
-`docker/test-unity-project.sh` runs dependency-free Editor self-tests for generic scene geometry used by every generator. Add a deterministic test whenever extracting or changing a cross-scene invariant.
+For a fast GPU validation of walkthrough camera, semantic masks, and preflight before a full capture, run:
 
-Walkthrough renders also produce deterministic multi-view PNG/ASCII/semantic-plan evidence for a human or LLM review; see [visual structural audit](docs/visual-structural-audit.md).
+```bash
+./docker/audit-spider-castle-walkthrough.sh
+```
+
+Before claiming any imported creature has a real walk, audit its skeleton and then inspect its render-time limb report:
+
+```bash
+./docker/audit-imported-character-rig.sh
+```
+
+The independent non-spider scene regression is:
+
+```bash
+./docker/render-model-first-feast-regression.sh
+```
+
+The CC0 fairytale-market exterior framing probe is:
+
+```bash
+./docker/render-fairytale-market-probe.sh
+```
+
+It is intentionally a one-frame composition/structure gate, not a finished video. Review its PNG, `unity-preflight.md`, and `render-frame-quality.md` before adding a market camera path or animation.
+
+`docker/test-unity-project.sh` runs dependency-free Editor self-tests for generic scene geometry, `RenderedFrameQuality`, `CameraMotionQuality`, and opt-in `ShotPacingQuality` delivery diagnostics. Add a deterministic test whenever extracting or changing a cross-scene invariant.
+
+Walkthrough renders also produce deterministic multi-view PNG/ASCII/semantic-plan evidence for a human or LLM review, including profile-driven action-safe framing evidence; see [visual structural audit](docs/visual-structural-audit.md).
 For a labelled target photo or accepted render, compare its reviewed semantic mask to sampled generated-video masks with the dependency-free [reference semantic critic](docs/reference-semantic-critic.md).
+Use the generic [semantic delivery-promotion ladder](docs/semantic-delivery-promotion.md) to turn those checks into a repeatable, reviewable delivery decision.
+Author local exceptions through a named [semantic shot profile](docs/semantic-profile-authoring.md), never by weakening the generic policy.
+Use the [threshold-calibration protocol](docs/quality-threshold-calibration.md) before changing a shared quality limit.
+Use the [AI critic review protocol](docs/ai-critic-review-protocol.md) to keep generative critique evidence-bound and human-approved.
+Attach a [review-packet provenance manifest](docs/review-packet-provenance.md) before a critic recommendation is accepted.

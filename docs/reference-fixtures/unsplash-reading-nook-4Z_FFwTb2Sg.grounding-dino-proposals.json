@@ -1,0 +1,114 @@
+{
+  "source": "Grounding DINO local open-vocabulary proposal; review every box before SAM2",
+  "profile": "reading-nook-interior-example",
+  "provenance": {
+    "image": "/mnt/rest5/videing/assets/processed/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.jpg",
+    "model_directory": "/mnt/rest5/videing/assets/processed/models/grounding-dino-tiny",
+    "threshold": 0.35,
+    "text_threshold": 0.25,
+    "device": "cuda",
+    "local_files_only": true
+  },
+  "classes": [
+    {
+      "name": "chair",
+      "box": [
+        395.51,
+        1015.09,
+        1057.39,
+        1750.42
+      ],
+      "z_order": 1,
+      "frame": 0,
+      "detector_score": 0.751479,
+      "detector_query": "chair"
+    },
+    {
+      "name": "floor_lamp",
+      "box": [
+        80.79,
+        525.63,
+        378.59,
+        1760.35
+      ],
+      "z_order": 2,
+      "frame": 0,
+      "detector_score": 0.602584,
+      "detector_query": "lamp"
+    },
+    {
+      "name": "window",
+      "box": [
+        6.35,
+        13.1,
+        1316.42,
+        1118.54
+      ],
+      "z_order": 3,
+      "frame": 0,
+      "detector_score": 0.579067,
+      "detector_query": "window"
+    },
+    {
+      "name": "radiator",
+      "box": [
+        474.92,
+        956.68,
+        953.13,
+        1307.47
+      ],
+      "z_order": 4,
+      "frame": 0,
+      "detector_score": 0.796653,
+      "detector_query": "radiator"
+    }
+  ],
+  "detector_review": {
+    "expected_classes": [
+      "chair",
+      "floor_lamp",
+      "window",
+      "radiator",
+      "plant"
+    ],
+    "minimum_score": 0.35,
+    "duplicate_box_iou": 0.85,
+    "evidence": [
+      {
+        "name": "chair",
+        "detected": true,
+        "detector_score": 0.751479,
+        "meets_minimum_score": true
+      },
+      {
+        "name": "floor_lamp",
+        "detected": true,
+        "detector_score": 0.602584,
+        "meets_minimum_score": true
+      },
+      {
+        "name": "window",
+        "detected": true,
+        "detector_score": 0.579067,
+        "meets_minimum_score": true
+      },
+      {
+        "name": "radiator",
+        "detected": true,
+        "detector_score": 0.796653,
+        "meets_minimum_score": true
+      },
+      {
+        "name": "plant",
+        "detected": false,
+        "detector_score": null,
+        "meets_minimum_score": false
+      }
+    ],
+    "missing_or_weak_classes": [
+      "plant"
+    ],
+    "duplicate_box_pairs": [],
+    "action": "Missing/weak evidence or nearly duplicate cross-class boxes are annotation-review signals, not evidence that a scene class is absent."
+  }
+}

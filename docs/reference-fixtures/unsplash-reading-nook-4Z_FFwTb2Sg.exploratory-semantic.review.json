@@ -1,0 +1,71 @@
+{
+  "profile": "reading-nook-interior-example",
+  "dimensions": {
+    "width": 1600,
+    "height": 2000
+  },
+  "classes": [
+    {
+      "name": "background",
+      "pixels": 1482014,
+      "coverage": 0.463129375,
+      "prompted": false
+    },
+    {
+      "name": "chair",
+      "pixels": 243959,
+      "coverage": 0.0762371875,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 1,
+      "sam2_score": 0.9049713015556335
+    },
+    {
+      "name": "floor_lamp",
+      "pixels": 261224,
+      "coverage": 0.0816325,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 2,
+      "sam2_score": 0.980124831199646
+    },
+    {
+      "name": "window",
+      "pixels": 1135383,
+      "coverage": 0.3548071875,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 3,
+      "sam2_score": 0.9678613543510437
+    },
+    {
+      "name": "radiator",
+      "pixels": 77420,
+      "coverage": 0.02419375,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 4,
+      "sam2_score": 0.9340225458145142
+    },
+    {
+      "name": "plant",
+      "pixels": 0,
+      "coverage": 0.0,
+      "prompted": false
+    },
+    {
+      "name": "other_geometry",
+      "pixels": 0,
+      "coverage": 0.0,
+      "prompted": false
+    }
+  ]
+}

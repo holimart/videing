@@ -17,60 +17,58 @@ namespace Videing.Editor
         private const string ControllerPath = "Assets/Generated/OGASpiderWalk.controller";
         // The imported spider extends 1.1m ahead of its root; start far enough
         // inside the floor footprint for the whole model, not just its pivot.
-        private const float WalkStartZ = 5.15f;
-        private const float WalkEndZ = 13.5f;
+        private const float WalkStartZ = 5.7f;
+        // Stop before the dais until a true stepped/elevated traversal is authored.
+        // A straight ground-level sweep into the stairs is an invalid route.
+        private const float WalkEndZ = 8.5f;
 
         public static void GenerateAndRenderWalkthrough()
         {
-            ModelFirstCastleFeastGenerator.CreateScene();
-            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var spider = CreateAnimatedSpider();
-            var subject = spider.GetComponent<Videing.VideoSubject>() ?? spider.AddComponent<Videing.VideoSubject>();
-            subject.movesDuringShot = true;
-            subject.allowScriptedMotion = true;
-            subject.expectedMaximumSize = 20f;
-            subject.minimumHeightRelativeToChair = 1.1f;
-            subject.maximumHeightRelativeToChair = 2.8f;
-            subject.maximumHeightRelativeToWall = 0.55f;
-            subject.expectedTravelDirection = Vector3.forward;
-            spider.transform.position = new Vector3(0f, 0f, WalkStartZ);
-            var groundedY = GroundSubjectOnFloor(spider);
-            var camera = Camera.main;
-            if (camera == null)
-                throw new InvalidOperationException("Model-first feast scene has no MainCamera.");
-            PositionWalkthroughCamera(camera, WalkStartZ);
-
+            var groundedY = SetupWalkthrough(out var scene, out var spider, out var camera);
             var outputDirectory = GetCommandLineValue("-renderOutput") ?? "../renders/spider-castle-walkthrough";
             outputDirectory = Path.GetFullPath(outputDirectory);
             Directory.CreateDirectory(outputDirectory);
             VisualStructuralAudit.WriteAudit(outputDirectory, camera, spider.transform);
-            VideoSceneLinter.LintOpenScene(outputDirectory);
-            const int width = 1280, height = 720, frameCount = 120;
+            try
+            {
+                VideoSceneLinter.LintOpenScene(outputDirectory);
+            }
+            catch (InvalidOperationException) when (GetCommandLineValue("-allowLintErrorsForReview") == "1")
+            {
+                Debug.LogWarning("REVIEW_ONLY_LINT_FAILURE: continuing capture solely for inspection; this output is not deliverable.");
+            }
+            var width = GetCommandLinePositiveInt("-renderWidth", 1280);
+            var height = GetCommandLinePositiveInt("-renderHeight", 720);
+            var frameCount = GetCommandLinePositiveInt("-frameCount", 120);
             const float fps = 30f;
             var renderTexture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
-            var quality = new FrameQualityMetrics(camera.backgroundColor, width, height);
+            var quality = new RenderedFrameQuality(camera.backgroundColor, width, height);
+            var cameraMotion = new CameraMotionQuality();
+            var subjectPacing = new ShotPacingQuality("subject traversal");
+            var cameraPacing = new ShotPacingQuality("camera dolly");
             var semanticQuality = new SemanticVideoMetrics(camera, spider.transform, outputDirectory, frameCount);
+            var eightLegGait = SpiderEightLegGait.Create(spider.transform);
             camera.targetTexture = renderTexture;
             var animator = spider.GetComponent<Animator>();
 
             for (var frame = 0; frame < frameCount; frame++)
             {
                 var progress = frame / (float)(frameCount - 1);
-                // The CC0 source is a legacy Blender file whose embedded action is not
-                // readable by current Blender.  Keep the imported articulated model and
-                // give the traversal a deliberate gait-like body bob while it advances.
+                var easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+                // The legacy FBX action is not importable, but its inspected rig exposes
+                // eight complete hip/thigh/shin chains. Drive that real rig explicitly.
                 spider.transform.position = new Vector3(
                     Mathf.Sin(progress * Mathf.PI * 6f) * 0.16f,
                     groundedY + Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 12f)) * 0.09f,
-                    Mathf.Lerp(WalkStartZ, WalkEndZ, progress));
-                // The converted spider's authored head points along +Z. Keep that
-                // forward axis aligned with its +Z hallway travel; yaw wobble made
-                // the character look as though it was sliding sideways.
+                    Mathf.Lerp(WalkStartZ, WalkEndZ, easedProgress));
                 spider.transform.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-                if (animator != null)
-                    animator.Update(1f / fps);
+                eightLegGait.Apply(progress);
+                if (animator != null) animator.Update(1f / fps);
                 PositionWalkthroughCamera(camera, spider.transform.position.z);
+                cameraMotion.Sample(camera.transform.position, camera.transform.rotation);
+                subjectPacing.Sample(spider.transform.position);
+                cameraPacing.Sample(camera.transform.position);
                 camera.Render();
                 RenderTexture.active = renderTexture;
                 pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
@@ -81,14 +79,62 @@ namespace Videing.Editor
             }
 
             quality.WriteReports(outputDirectory);
+            cameraMotion.WriteReport(outputDirectory);
+            ShotPacingQuality.WriteReport(outputDirectory, subjectPacing, cameraPacing);
+            eightLegGait.WriteReport(outputDirectory);
             semanticQuality.WriteReports();
-
             camera.targetTexture = null;
             RenderTexture.active = null;
             UnityEngine.Object.DestroyImmediate(renderTexture);
             UnityEngine.Object.DestroyImmediate(pixels);
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log($"Rendered {frameCount} spider walkthrough frames to {outputDirectory}");
+        }
+
+        /// <summary>Fast batch-safe audit path for validating scene/mask changes before a full video render.</summary>
+        public static void GenerateWalkthroughAudit()
+        {
+            SetupWalkthrough(out var scene, out var spider, out var camera);
+            var outputDirectory = GetCommandLineValue("-renderOutput") ?? "../renders/spider-castle-walkthrough-audit";
+            outputDirectory = Path.GetFullPath(outputDirectory);
+            Directory.CreateDirectory(outputDirectory);
+            VisualStructuralAudit.WriteAudit(outputDirectory, camera, spider.transform);
+            VideoSceneLinter.LintOpenScene(outputDirectory);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Debug.Log($"Wrote walkthrough audit to {outputDirectory}");
+        }
+
+        private static float SetupWalkthrough(out Scene scene, out GameObject spider, out Camera camera)
+        {
+            ModelFirstCastleFeastGenerator.CreateScene();
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            spider = CreateAnimatedSpider();
+            var subject = spider.GetComponent<Videing.VideoSubject>() ?? spider.AddComponent<Videing.VideoSubject>();
+            subject.movesDuringShot = true;
+            subject.allowScriptedMotion = true;
+            subject.expectedMaximumSize = 20f;
+            subject.minimumHeightRelativeToChair = 1.1f;
+            subject.maximumHeightRelativeToChair = 2.8f;
+            subject.maximumHeightRelativeToWall = 0.55f;
+            subject.expectedTravelDirection = Vector3.forward;
+            // Preserve the imported model's Unity-forward convention until a
+            // render-reviewed rig calibration establishes a different axis.
+            subject.visibleForwardLocalAxis = Vector3.forward;
+            var traversal = new GameObject("Spider Walk Traversal Contract").AddComponent<Videing.VideoTraversalContract>();
+            traversal.subject = spider.transform;
+            traversal.start = new Vector3(0f, 0f, WalkStartZ);
+            traversal.end = new Vector3(0f, 0f, WalkEndZ);
+            traversal.samples = 24;
+            traversal.clearance = .05f;
+            traversal.obstacleKeywords = new[] { "stair", "steps", "table" };
+            spider.transform.position = new Vector3(0f, 0f, WalkStartZ);
+            spider.transform.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+            var groundedY = GroundSubjectOnFloor(spider);
+            camera = Camera.main;
+            if (camera == null)
+                throw new InvalidOperationException("Model-first feast scene has no MainCamera.");
+            PositionWalkthroughCamera(camera, WalkStartZ);
+            return groundedY;
         }
 
         private static GameObject CreateAnimatedSpider()
@@ -140,7 +186,7 @@ namespace Videing.Editor
             // 1.8× keeps the King visibly larger than a 1.18m feast chair while
             // remaining below the declared chair/wall composition limits.
             instance.transform.localScale = Vector3.one * 1.8f;
-            instance.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
+            instance.transform.rotation = Quaternion.identity;
             ApplySpiderTexture(instance);
             if (controller != null)
             {
@@ -150,6 +196,7 @@ namespace Videing.Editor
             }
             return instance;
         }
+
 
         private static void ApplySpiderTexture(GameObject spider)
         {
@@ -181,11 +228,14 @@ namespace Videing.Editor
 
         private static void PositionWalkthroughCamera(Camera camera, float subjectZ)
         {
-            // Follow from just behind the subject rather than observing the hall from
-            // twelve metres outside it. This keeps the actual textured set in frame.
-            camera.fieldOfView = 48f;
-            camera.transform.position = new Vector3(0f, 2.35f, subjectZ - 3.2f);
-            camera.transform.LookAt(new Vector3(0f, 1.45f, subjectZ + 3.8f));
+            // Keep enough distance to see the full hero while targeting its body,
+            // not several metres down the hallway. The semantic audit caught the
+            // old forward-biased target clipping/occluding almost all of the spider.
+            camera.fieldOfView = 50f;
+            // The imported mesh is offset +X within its root. Frame its measured
+            // visual centre, not the root pivot, and leave head/leg clearance.
+            camera.transform.position = new Vector3(.55f, 3.2f, subjectZ - 5.4f);
+            camera.transform.LookAt(new Vector3(.55f, 1.45f, subjectZ + .45f));
         }
 
         private static string GetCommandLineValue(string flag)
@@ -195,6 +245,15 @@ namespace Videing.Editor
                 if (arguments[index] == flag)
                     return arguments[index + 1];
             return null;
+        }
+
+        private static int GetCommandLinePositiveInt(string flag, int defaultValue)
+        {
+            var raw = GetCommandLineValue(flag);
+            if (string.IsNullOrWhiteSpace(raw)) return defaultValue;
+            if (!int.TryParse(raw, out var value) || value < 1)
+                throw new InvalidOperationException(flag + " must be a positive integer, got '" + raw + "'.");
+            return value;
         }
 
         /// <summary>
@@ -234,11 +293,14 @@ namespace Videing.Editor
             {
                 var sample = VisualStructuralAudit.CaptureSemanticMask(camera, subject);
                 var subjectFraction = sample.Fraction('S');
-                var sceneFraction = sample.Fraction('S') + sample.Fraction('C') + sample.Fraction('T') + sample.Fraction('W') + sample.Fraction('#');
+                var sceneFraction = sample.Fraction('S') + sample.Fraction('C') + sample.Fraction('T') + sample.Fraction('W') + sample.Fraction('F') + sample.Fraction('D') + sample.Fraction('P') + sample.Fraction('U') + sample.Fraction('#');
                 var change = previous == null ? 0d : PixelChange(previous, sample.pixels);
                 rows.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0},{1:F6},{2:F6},{3:F6}", frame, subjectFraction, sceneFraction, change));
                 VisualStructuralAudit.WriteSemanticMask(Path.Combine(directory, $"semantic_{frame:D04}.png"), sample);
+                var depthDirectory = Path.Combine(Path.GetDirectoryName(directory), "relative-depth-video");
+                Directory.CreateDirectory(depthDirectory);
+                VisualStructuralAudit.CaptureRelativeDepth(Path.Combine(depthDirectory, $"depth_{frame:D04}.png"), camera);
                 if (subjectFraction < 0.01d)
                     findings.Add($"WARNING SUBJECT_VISIBLE_COVERAGE_LOW frame {frame}: subject semantic coverage is {subjectFraction:P2}; repair camera tracking or occlusion.");
                 if (sceneFraction < 0.10d)
@@ -306,6 +368,9 @@ namespace Videing.Editor
             private double lowClipTotal;
             private double highClipTotal;
             private double temporalTotal;
+            private double redTotal;
+            private double greenTotal;
+            private double blueTotal;
             private int temporalFrames;
             private int frames;
 
@@ -333,6 +398,7 @@ namespace Videing.Editor
                 var edges = 0;
                 double luminanceSum = 0;
                 double luminanceSquaredSum = 0;
+                double redSum = 0, greenSum = 0, blueSum = 0;
                 double temporalDifference = 0;
                 var temporalSamples = 0;
 
@@ -346,6 +412,9 @@ namespace Videing.Editor
                     samples++;
                     luminanceSum += luminance;
                     luminanceSquaredSum += luminance * luminance;
+                    redSum += pixel.r / 255d;
+                    greenSum += pixel.g / 255d;
+                    blueSum += pixel.b / 255d;
                     histogram[Mathf.Clamp((int)(luminance * HistogramBins), 0, HistogramBins - 1)]++;
                     if (isBackground)
                         backgroundSamples++;
@@ -404,6 +473,9 @@ namespace Videing.Editor
                 var foregroundBlackClip = lowClip / (double)Math.Max(1, foregroundSamples);
                 var foregroundWhiteClip = highClip / (double)Math.Max(1, foregroundSamples);
                 var temporal = temporalSamples == 0 ? 0d : temporalDifference / temporalSamples;
+                var meanRed = redSum / samples;
+                var meanGreen = greenSum / samples;
+                var meanBlue = blueSum / samples;
                 rows.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0},{1:F6},{2:F6},{3:F6},{4:F6},{5:F6},{6:F6},{7:F6},{8:F6},{9:F6}",
                     frame, backgroundFraction, meanLuminance, standardDeviation, entropy, edgeFraction,
@@ -416,6 +488,9 @@ namespace Videing.Editor
                 texturedTileTotal += texturedTileFraction;
                 lowClipTotal += foregroundBlackClip;
                 highClipTotal += foregroundWhiteClip;
+                redTotal += meanRed;
+                greenTotal += meanGreen;
+                blueTotal += meanBlue;
                 if (temporalSamples > 0) { temporalTotal += temporal; temporalFrames++; }
                 frames++;
                 previous = (Color32[])image.Clone();
@@ -432,6 +507,9 @@ namespace Videing.Editor
                 var averageLowClip = lowClipTotal / Math.Max(1, frames);
                 var averageHighClip = highClipTotal / Math.Max(1, frames);
                 var averageTemporal = temporalTotal / Math.Max(1, temporalFrames);
+                var averageRed = redTotal / Math.Max(1, frames);
+                var averageGreen = greenTotal / Math.Max(1, frames);
+                var averageBlue = blueTotal / Math.Max(1, frames);
                 var findings = new System.Collections.Generic.List<string>();
                 if (averageBackground > 0.30d)
                     findings.Add("WARNING BACKGROUND_PIXEL_COVERAGE_HIGH: more than 30% of sampled pixels match the camera background; tighten framing or close the set.");
@@ -441,6 +519,8 @@ namespace Videing.Editor
                     findings.Add("WARNING FOREGROUND_EXPOSURE_CLIPPING_HIGH: a large share of non-background pixels is clipped near black or white.");
                 if (averageTemporal < 0.0005d && frames > 1)
                     findings.Add("WARNING TEMPORAL_CHANGE_NEAR_ZERO: rendered frames are nearly identical; verify animation and capture progression.");
+                if (ColorQuality.HasExtremeChannelDeficit(averageRed, averageGreen, averageBlue))
+                    findings.Add("WARNING COLOR_CHANNEL_DEFICIT_EXTREME: one average RGB channel is under 20% of the strongest; inspect for an unintended color cast or overpowered colored light.");
                 if (findings.Count == 0) findings.Add("PASS No deterministic rendered-frame quality threshold was exceeded.");
                 var report = new System.Text.StringBuilder();
                 report.AppendLine("# Rendered-frame quality report");
@@ -457,6 +537,7 @@ namespace Videing.Editor
                 report.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "| Foreground black clip | {0:P2} |", averageLowClip));
                 report.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "| Foreground white clip | {0:P2} |", averageHighClip));
                 report.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "| Frame-to-frame luminance change | {0:F5} |", averageTemporal));
+                report.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "| Mean RGB | {0:F3}, {1:F3}, {2:F3} |", averageRed, averageGreen, averageBlue));
                 report.AppendLine();
                 report.AppendLine("## Findings");
                 report.AppendLine();

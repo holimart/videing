@@ -1,0 +1,39 @@
+{
+  "name": "observatory-exterior-example",
+  "focus_class": "tower",
+  "minimum_component_pixels": 16,
+  "detector_review": {
+    "expected_classes": ["tower", "dome", "entrance", "sign", "platform"],
+    "minimum_score": 0.35
+  },
+  "temporal": {
+    "max_focus_centroid_step": 0.16,
+    "min_focus_temporal_iou": 0.10,
+    "safe_area_margin": 0.06
+  },
+  "reference_thresholds": {
+    "min_macro_iou": 0.35,
+    "min_focus_iou": 0.35,
+    "max_focus_centroid_distance": 0.10,
+    "min_focus_bbox_iou": 0.55,
+    "min_focus_boundary_f1": 0.55,
+    "min_focus_area_ratio": 0.80,
+    "max_focus_area_ratio": 1.20,
+    "min_class_iou": 0.20,
+    "max_relation_drift": 0.12
+  },
+  "relations": [
+    { "name": "tower_to_dome", "source": "tower", "target": "dome" },
+    { "name": "tower_to_entrance", "source": "tower", "target": "entrance" },
+    { "name": "tower_to_platform", "source": "tower", "target": "platform" }
+  ],
+  "classes": [
+    { "name": "background", "rgb": [0, 0, 0], "background": true },
+    { "name": "tower", "rgb": [255, 0, 0] },
+    { "name": "dome", "rgb": [0, 255, 255] },
+    { "name": "entrance", "rgb": [0, 255, 0] },
+    { "name": "sign", "rgb": [255, 255, 0] },
+    { "name": "platform", "rgb": [255, 0, 255] },
+    { "name": "other_geometry", "rgb": [0, 0, 255] }
+  ]
+}

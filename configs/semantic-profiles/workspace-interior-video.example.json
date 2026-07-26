@@ -1,0 +1,44 @@
+{
+  "name": "workspace-interior-video-example",
+  "focus_class": "laptop",
+  "minimum_component_pixels": 16,
+  "detector_review": {
+    "expected_classes": ["laptop", "desk", "chair", "plant", "window"],
+    "minimum_score": 0.35,
+    "query_aliases": {
+      "desk": ["table"],
+      "plant": ["potted plant", "houseplant"]
+    },
+    "query_mode": "per_class"
+  },
+  "temporal": {
+    "max_focus_centroid_step": 0.20,
+    "min_focus_temporal_iou": 0.08,
+    "safe_area_margin": 0.06
+  },
+  "reference_thresholds": {
+    "min_macro_iou": 0.30,
+    "min_focus_iou": 0.35,
+    "max_focus_centroid_distance": 0.12,
+    "min_focus_bbox_iou": 0.45,
+    "min_focus_boundary_f1": 0.45,
+    "min_focus_area_ratio": 0.70,
+    "max_focus_area_ratio": 1.30,
+    "min_class_iou": 0.18,
+    "max_relation_drift": 0.16
+  },
+  "relations": [
+    { "name": "laptop_on_desk", "source": "laptop", "target": "desk" },
+    { "name": "chair_below_desk", "source": "chair", "target": "desk" },
+    { "name": "plant_near_window", "source": "plant", "target": "window" }
+  ],
+  "classes": [
+    { "name": "background", "rgb": [0, 0, 0], "background": true },
+    { "name": "laptop", "rgb": [255, 0, 0] },
+    { "name": "desk", "rgb": [0, 255, 255] },
+    { "name": "chair", "rgb": [0, 255, 0] },
+    { "name": "plant", "rgb": [255, 255, 0] },
+    { "name": "window", "rgb": [255, 0, 255] },
+    { "name": "other_geometry", "rgb": [0, 0, 255] }
+  ]
+}

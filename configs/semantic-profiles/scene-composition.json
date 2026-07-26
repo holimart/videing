@@ -2,10 +2,40 @@
   "name": "scene-composition",
   "focus_class": "subject",
   "minimum_component_pixels": 4,
+  "reference_thresholds": {
+    "min_macro_iou": 0.35,
+    "min_focus_iou": 0.20,
+    "max_focus_centroid_distance": 0.15,
+    "min_focus_bbox_iou": 0.50,
+    "min_focus_boundary_f1": 0.50,
+    "min_focus_area_ratio": 0.75,
+    "max_focus_area_ratio": 1.25,
+    "min_class_iou": 0.15,
+    "max_relation_drift": 0.15
+  },
   "relations": [
     { "name": "subject_to_chair", "source": "subject", "target": "chair" },
     { "name": "subject_to_architecture", "source": "subject", "target": "wall_or_tower" }
   ],
+  "temporal": {
+    "max_focus_centroid_step": 0.3,
+    "max_focus_centroid_step_change": 0.2,
+    "min_focus_temporal_iou": 0.02,
+    "safe_area_margin": 0.05,
+    "min_focus_area_ratio": 0.60,
+    "max_focus_area_ratio": 1.60,
+    "max_focus_components": 3,
+    "max_focus_component_delta": 2,
+    "max_focus_coverage": 0.65,
+    "min_context_coverage": 0.03,
+    "max_focus_absent_fraction": 0.10,
+    "max_focus_screen_direction_reversals": 1,
+    "min_context_class_count": 2,
+    "min_focus_context_luminance_delta": 0.08,
+    "min_focus_context_color_distance": 0.12,
+    "max_focus_context_luminance_delta_step": 0.06,
+    "max_focus_context_color_distance_step": 0.06
+  },
   "classes": [
     { "name": "background", "rgb": [0, 0, 0], "background": true },
     { "name": "subject", "rgb": [255, 0, 0] },

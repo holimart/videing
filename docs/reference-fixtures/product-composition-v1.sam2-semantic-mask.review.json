@@ -1,0 +1,49 @@
+{
+  "profile": "product-composition-example",
+  "dimensions": {
+    "width": 1672,
+    "height": 941
+  },
+  "classes": [
+    {
+      "name": "background",
+      "pixels": 1315320,
+      "coverage": 0.8359985559493361,
+      "prompted": false
+    },
+    {
+      "name": "product",
+      "pixels": 177594,
+      "coverage": 0.11287620316369128,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 1,
+      "sam2_score": 0.9729913473129272
+    },
+    {
+      "name": "support",
+      "pixels": 0,
+      "coverage": 0.0,
+      "prompted": false
+    },
+    {
+      "name": "label",
+      "pixels": 80438,
+      "coverage": 0.051125240886972526,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 3,
+      "sam2_score": 0.9958286881446838
+    },
+    {
+      "name": "other_geometry",
+      "pixels": 0,
+      "coverage": 0.0,
+      "prompted": false
+    }
+  ]
+}

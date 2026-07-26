@@ -54,6 +54,10 @@ namespace Videing.Editor
             public Transform root;
             public string path;
             public Bounds bounds;
+            public Videing.SceneSemanticLabel label;
+            // Renderer bounds expressed in root-local space preserve enough of
+            // an imported object's footprint to identify route-like geometry.
+            public Vector3 localSize;
         }
 
         [MenuItem("Videing/Quality/Run deterministic preflight")]
@@ -64,7 +68,7 @@ namespace Videing.Editor
 
             var requestedScene = GetCommandLineValue("-lintScene");
             var scenePaths = string.IsNullOrWhiteSpace(requestedScene)
-                ? AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" })
+                ? AssetDatabase.FindAssets("t:Scene")
                     .Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path, StringComparer.Ordinal).ToArray()
                 : new[] { requestedScene };
             if (scenePaths.Length == 0)
@@ -217,6 +221,12 @@ namespace Videing.Editor
             if (texture.filterMode == FilterMode.Point)
                 Add(report, "WARNING", "TEXTURE_POINT_FILTERING", path,
                     $"{rendererName} material {materialName} uses Point filtering for large 3D texture {assetPath} on {property}. Use bilinear/trilinear unless a pixel-art look is intentional.");
+            if (property == "_BumpMap" && MaterialQuality.NormalMapImporterInvalid(importer))
+                Add(report, "WARNING", "NORMALMAP_IMPORT_COLORSPACE_INVALID", path,
+                    $"{rendererName} material {materialName} assigns {assetPath} to _BumpMap but it is not imported as a linear Normal Map.");
+            if (property == "_MainTex" && MaterialQuality.ColorTextureImporterInvalid(importer))
+                Add(report, "WARNING", "ALBEDO_IMPORT_COLORSPACE_INVALID", path,
+                    $"{rendererName} material {materialName} assigns {assetPath} to _MainTex but it is not imported as an sRGB color texture.");
         }
 
         private static void LintScenePath(string scenePath, Report report)
@@ -236,14 +246,20 @@ namespace Videing.Editor
             var roots = scene.GetRootGameObjects().OrderBy(root => HierarchyPath(root.transform), StringComparer.Ordinal).ToArray();
             var enabledCameras = new List<Camera>();
             var sceneRenderers = new List<SceneRenderer>();
-            var enabledLights = 0;
+            var enabledLights = new List<Light>();
+            var subjects = 0;
+            var declaredSubjects = new List<Tuple<Videing.VideoSubject, string>>();
+            var shotContracts = new List<Tuple<Videing.VideoShotContract, string>>();
             foreach (var root in roots)
             {
                 foreach (var transform in root.GetComponentsInChildren<Transform>(true))
                 {
                     var gameObject = transform.gameObject;
                     var path = scenePath + ":" + HierarchyPath(transform);
-                    if (gameObject.GetComponents<Component>().Any(component => component == null))
+                    // Imported FBX internals can expose transient null native
+                    // components. Only Unity's explicit missing-MonoBehaviour
+                    // count represents a broken scene script reference.
+                    if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(gameObject) > 0)
                         Add(report, "ERROR", "SCENE_MISSING_SCRIPT", path, "GameObject has a missing component/script reference.");
                     LintTransform(transform, path, report);
                     foreach (var renderer in gameObject.GetComponents<Renderer>())
@@ -255,17 +271,33 @@ namespace Videing.Editor
                     foreach (var camera in gameObject.GetComponents<Camera>())
                         if (camera.enabled && camera.gameObject.activeInHierarchy) enabledCameras.Add(camera);
                     foreach (var light in gameObject.GetComponents<Light>())
-                        if (light.enabled && light.gameObject.activeInHierarchy && light.intensity > 0f) enabledLights++;
+                        if (light.enabled && light.gameObject.activeInHierarchy && light.intensity > 0f) enabledLights.Add(light);
                     var subject = gameObject.GetComponent<Videing.VideoSubject>();
                     if (subject != null)
+                    {
+                        subjects++;
                         LintSubject(subject, path, report);
+                        declaredSubjects.Add(Tuple.Create(subject, path));
+                    }
+                    var shotContract = gameObject.GetComponent<Videing.VideoShotContract>();
+                    if (shotContract != null) shotContracts.Add(Tuple.Create(shotContract, path));
                     LintLikelyProceduralMover(gameObject, path, report);
                 }
             }
             LintCameras(enabledCameras, scenePath, report);
+            foreach (var subject in declaredSubjects) LintSubjectDirectLighting(subject.Item1, subject.Item2, enabledLights, report);
             LintRelativeFurnitureScale(sceneRenderers, report);
-            LintSpatialLayout(BuildSpatialObjects(roots, scenePath), report);
-            if (enabledLights == 0 && RenderSettings.ambientLight.maxColorComponent <= 0.001f && RenderSettings.skybox == null)
+            var spatialObjects = BuildSpatialObjects(roots, scenePath);
+            LintSpatialLayout(spatialObjects, report);
+            LintTraversalContracts(roots, spatialObjects, scenePath, report);
+            if (subjects == 0 && shotContracts.Count == 0)
+                Add(report, "WARNING", "SUBJECTLESS_SHOT_UNDECLARED", scenePath, "No VideoSubject or VideoShotContract was found. Declare an intentional establishing/environment shot or add the hero subject marker.");
+            if (subjects > 0 && shotContracts.Count > 0)
+                Add(report, "WARNING", "SHOT_CONTRACT_CONFLICT", scenePath, "A scene cannot simultaneously be hero-led and declared subjectless; split the shots or remove the stale marker.");
+            foreach (var contract in shotContracts)
+                if (!contract.Item1.IsValid())
+                    Add(report, "WARNING", "SUBJECTLESS_SHOT_RATIONALE_MISSING", contract.Item2, "VideoShotContract requires a non-empty rationale so subjectless capture is reviewable.");
+            if (enabledLights.Count == 0 && RenderSettings.ambientLight.maxColorComponent <= 0.001f && RenderSettings.skybox == null)
                 Add(report, "WARNING", "LIGHTING_NONE", scenePath, "No enabled light, ambient light, or skybox was found; render may be black.");
         }
 
@@ -328,6 +360,9 @@ namespace Videing.Editor
             var renderers = subject.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0)
                 Add(report, "ERROR", "SUBJECT_NO_RENDERER", path, "Declared video subject has no renderer.");
+            if (subject.requireShadowCaster && !ShadowQuality.HasEnabledShadowCaster(renderers))
+                Add(report, "WARNING", "SUBJECT_SHADOW_CASTER_MISSING", path,
+                    "Hero requires a contact/grounding shadow, but all its renderers have shadow casting disabled. Enable shadow casting on an intended hero renderer, or disable this opt-in for a deliberate flat/unshadowed art direction.");
             if (!subject.movesDuringShot)
                 return;
             var animator = subject.GetComponent<Animator>();
@@ -345,6 +380,18 @@ namespace Videing.Editor
                 if (combined.size.x > subject.expectedMaximumSize || combined.size.y > subject.expectedMaximumSize || combined.size.z > subject.expectedMaximumSize)
                     Add(report, "WARNING", "SUBJECT_TOO_LARGE", path, $"Subject bounds {combined.size} exceed expected maximum {subject.expectedMaximumSize:F2}m.");
             }
+        }
+
+        private static void LintSubjectDirectLighting(Videing.VideoSubject subject, string path, IEnumerable<Light> lights, Report report)
+        {
+            if (!subject.requirePlausibleDirectLight) return;
+            var renderers = subject.GetComponentsInChildren<Renderer>(true).Where(renderer => renderer.enabled && renderer.gameObject.activeInHierarchy).ToArray();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            if (!LightingQuality.HasPlausibleDirectLight(bounds, lights, renderers))
+                Add(report, "WARNING", "SUBJECT_DIRECT_LIGHT_UNREACHABLE", path,
+                    "Hero requires plausible direct light, but no enabled directional light or local light range reaches its renderer bounds on an included layer. Add/aim a key, fill, or rim light, repair its light culling mask, or disable this opt-in for an ambient-only art direction.");
         }
 
         private static void LintLikelyProceduralMover(GameObject gameObject, string path, Report report)
@@ -376,6 +423,12 @@ namespace Videing.Editor
                 else if (camera.farClipPlane / camera.nearClipPlane > 10000f)
                     Add(report, "WARNING", "CAMERA_DEPTH_RANGE_EXCESSIVE", path,
                         $"Camera {camera.name} uses far/near ratio {camera.farClipPlane / camera.nearClipPlane:F0}:1 ({camera.nearClipPlane:F3}m–{camera.farClipPlane:F1}m). Tighten the shot range or raise near clip to protect depth precision.");
+                if (CameraQuality.RequiresClearBaseCameraWarning(camera.clearFlags, cameras.Count))
+                    Add(report, "WARNING", "CAMERA_CLEAR_MODE_UNSAFE", path,
+                        $"Camera {camera.name} is the only enabled camera but uses {camera.clearFlags}. Use SolidColor/Skybox for deterministic delivery frames, or add and document a base camera for a multi-camera composition.");
+                if (CameraQuality.PerspectiveFovInvalid(camera.orthographic, camera.fieldOfView))
+                    Add(report, "WARNING", "CAMERA_FOV_INVALID", path,
+                        $"Perspective camera {camera.name} has field of view {camera.fieldOfView:F2}°. Keep delivery FOV strictly between 1° and 179°, or use orthographic projection intentionally.");
             }
         }
 
@@ -403,26 +456,51 @@ namespace Videing.Editor
             var objects = new List<SpatialObject>();
             foreach (var root in roots)
             {
-                var renderers = root.GetComponentsInChildren<Renderer>(true)
-                    .Where(renderer => renderer.enabled && renderer.gameObject.activeInHierarchy).ToArray();
-                if (renderers.Length == 0)
+                var labels = root.GetComponentsInChildren<Videing.SceneSemanticLabel>(true);
+                if (labels.Length > 0)
+                {
+                    foreach (var label in labels)
+                        AddSpatialObject(objects, label.transform, scenePath, label);
                     continue;
-                var combined = renderers[0].bounds;
-                foreach (var renderer in renderers.Skip(1)) combined.Encapsulate(renderer.bounds);
-                objects.Add(new SpatialObject { root = root.transform, path = scenePath + ":" + root.name, bounds = combined });
+                }
+                AddSpatialObject(objects, root.transform, scenePath, null);
             }
             return objects.OrderBy(item => item.path, StringComparer.Ordinal).ToList();
+        }
+
+        private static void AddSpatialObject(List<SpatialObject> objects, Transform root, string scenePath, Videing.SceneSemanticLabel label)
+        {
+                var nestedLabels = root.GetComponentsInChildren<Videing.SceneSemanticLabel>(true)
+                    .Where(candidate => candidate.transform != root).Select(candidate => candidate.transform).ToArray();
+                var renderers = root.GetComponentsInChildren<Renderer>(true)
+                    .Where(renderer => renderer.enabled && renderer.gameObject.activeInHierarchy && !nestedLabels.Any(nested => renderer.transform.IsChildOf(nested))).ToArray();
+                if (renderers.Length == 0)
+                    return;
+                var combined = renderers[0].bounds;
+                foreach (var renderer in renderers.Skip(1)) combined.Encapsulate(renderer.bounds);
+                objects.Add(new SpatialObject
+                {
+                    root = root,
+                    path = scenePath + ":" + root.name,
+                    bounds = combined,
+                    label = label,
+                    localSize = RootLocalBounds(root, renderers).size
+                });
         }
 
         private static void LintSpatialLayout(List<SpatialObject> objects, Report report)
         {
             LintContactGraph(objects, report);
+            LintOrientationGraph(objects, report);
+            LintDirectionalContinuityGraph(objects, report);
             var floor = objects.Where(item => HasAny(item.path, "floor", "ground"))
                 .OrderByDescending(item => item.bounds.size.x * item.bounds.size.z).FirstOrDefault();
             var walls = objects.Where(item => HasAny(item.path, "wall", "tower", "arch")).ToArray();
             var chairs = objects.Where(item => HasAny(item.path, "chair")).ToArray();
-            var roomFurniture = objects.Where(item => HasAny(item.path, "chair", "table", "bench", "cabinet", "bookcase", "plant", "rug", "lantern"))
+            var roomFurniture = objects.Where(item => item.label != null || HasAny(item.path, "chair", "table", "bench", "cabinet", "bookcase", "plant", "rug", "lantern"))
                 .ToArray();
+
+            LintExplicitSupport(objects, report);
 
             foreach (var item in roomFurniture)
             {
@@ -431,7 +509,8 @@ namespace Videing.Editor
                     Add(report, "WARNING", "ORIENTATION_NOT_UPRIGHT", item.path, $"Root is tilted {tilt:F1}° away from world up. Furniture should normally remain upright.");
                 var yaw = Mathf.Repeat(item.root.eulerAngles.y, 90f);
                 var cardinalDeviation = Mathf.Min(yaw, 90f - yaw);
-                if (cardinalDeviation > 5f && !HasAny(item.path, "plant"))
+                var hasExplicitOrientation = item.root.GetComponentInChildren<Videing.SceneOrientationConstraint>(true) != null;
+                if (cardinalDeviation > 5f && item.label == null && !hasExplicitOrientation && !HasAny(item.path, "plant"))
                     Add(report, "WARNING", "ORIENTATION_OFF_GRID", item.path, $"Yaw {item.root.eulerAngles.y:F1}° is {cardinalDeviation:F1}° off the 90° room grid. Verify orientation intentionally.");
             }
 
@@ -450,13 +529,23 @@ namespace Videing.Editor
                     Add(report, "WARNING", "ARCHITECTURE_DISCONNECTED_FROM_FLOOR", architecture.path,
                         $"Architecture bounds {architecture.bounds.min}..{architecture.bounds.max} do not connect to floor {floorBounds.min}..{floorBounds.max}. Correct pivot-aware placement or room scale.");
             }
+            var architectureBlockers = objects.Where(item => HasAny(item.path, "wall", "tower", "arch")).ToArray();
+            foreach (var item in roomFurniture.Where(item => !HasAny(item.path, "rug", "lantern")))
+            foreach (var architecture in architectureBlockers)
+            {
+                if (!item.bounds.Intersects(architecture.bounds)) continue;
+                var overlap = IntersectionVolume(item.bounds, architecture.bounds);
+                if (overlap > 0.0001f)
+                    Add(report, "ERROR", "SET_DRESSING_INTERSECTS_ARCHITECTURE", item.path + " <-> " + architecture.path,
+                        "Rendered bounds intersect architecture. Recompute placement after final rotation and move the set dressing inside the room clearance.");
+            }
             foreach (var item in roomFurniture)
             {
                 if (item == floor)
                     continue;
                 if (item.bounds.min.y < floorTop - 0.08f)
                     Add(report, "WARNING", "OBJECT_BURIED_IN_FLOOR", item.path, $"Bottom {item.bounds.min.y:F2}m is below floor top {floorTop:F2}m. Raise or correct its pivot.");
-                else if (!HasAny(item.path, "lantern") && item.bounds.min.y > floorTop + 0.25f)
+                else if (item.label?.support == null && !HasAny(item.path, "lantern") && item.bounds.min.y > floorTop + 0.25f)
                     Add(report, "WARNING", "OBJECT_FLOATING_ABOVE_FLOOR", item.path, $"Bottom {item.bounds.min.y:F2}m floats above floor top {floorTop:F2}m. Use table/ceiling metadata for intentional placement.");
                 if (item.bounds.min.x < floorBounds.min.x - 0.5f || item.bounds.max.x > floorBounds.max.x + 0.5f ||
                     item.bounds.min.z < floorBounds.min.z - 0.5f || item.bounds.max.z > floorBounds.max.z + 0.5f)
@@ -470,6 +559,8 @@ namespace Videing.Editor
             {
                 var a = collisionCandidates[first];
                 var b = collisionCandidates[second];
+                if (IsSupportOf(a, b) || IsSupportOf(b, a))
+                    continue;
                 if (!a.bounds.Intersects(b.bounds))
                     continue;
                 var overlap = IntersectionVolume(a.bounds, b.bounds);
@@ -481,6 +572,181 @@ namespace Videing.Editor
 
             LintCharacterScale(objects, chairs, walls, floor, report);
             LintSubjectFraming(objects, report);
+        }
+
+        private static void LintExplicitSupport(List<SpatialObject> objects, Report report)
+        {
+            foreach (var item in objects.Where(candidate => candidate.label?.support != null))
+            {
+                var support = objects.FirstOrDefault(candidate => item.label.support == candidate.root || item.label.support.IsChildOf(candidate.root));
+                if (support == null)
+                {
+                    Add(report, "WARNING", "PROP_SUPPORT_UNRESOLVED", item.path,
+                        $"Semantic prop '{item.label.category}' references support '{item.label.support.name}', but it has no renderable spatial node.");
+                    continue;
+                }
+                var horizontalOverlap = Mathf.Max(0f, Mathf.Min(item.bounds.max.x, support.bounds.max.x) - Mathf.Max(item.bounds.min.x, support.bounds.min.x)) *
+                                        Mathf.Max(0f, Mathf.Min(item.bounds.max.z, support.bounds.max.z) - Mathf.Max(item.bounds.min.z, support.bounds.min.z));
+                var footprint = Mathf.Max(0.0001f, item.bounds.size.x * item.bounds.size.z);
+                if (horizontalOverlap / footprint < 0.2f)
+                    Add(report, "WARNING", "PROP_UNSUPPORTED_ABOVE_SURFACE", item.path,
+                        $"Semantic prop '{item.label.category}' overlaps only {(horizontalOverlap / footprint):P0} of support '{support.path}' in plan view.");
+                var verticalGap = item.bounds.min.y - support.bounds.max.y;
+                if (verticalGap > 0.08f)
+                    Add(report, "WARNING", "PROP_UNSUPPORTED_ABOVE_SURFACE", item.path,
+                        $"Semantic prop '{item.label.category}' floats {verticalGap:F3}m above support '{support.path}'.");
+                else if (verticalGap < -Mathf.Max(0.04f, item.bounds.size.y * 0.25f))
+                    Add(report, "WARNING", "PROP_BURIED_IN_SURFACE", item.path,
+                        $"Semantic prop '{item.label.category}' is embedded {-verticalGap:F3}m into support '{support.path}'.");
+            }
+        }
+
+        private static bool IsSupportOf(SpatialObject prop, SpatialObject candidate)
+        {
+            return prop.label?.support != null && (prop.label.support == candidate.root || prop.label.support.IsChildOf(candidate.root));
+        }
+
+        /// <summary>
+        /// Validates a second, functional graph rather than treating contact as
+        /// evidence of intent. Explicit constraints cover every object class;
+        /// small semantic rules provide useful coverage for conventional props
+        /// which have not yet been annotated.
+        /// </summary>
+        private static void LintOrientationGraph(List<SpatialObject> objects, Report report)
+        {
+            var explicitlyConstrained = new HashSet<SpatialObject>();
+            foreach (var source in objects)
+            {
+                foreach (var constraint in source.root.GetComponentsInChildren<Videing.SceneOrientationConstraint>(true)
+                    .Where(item => item.enabled && item.gameObject.activeInHierarchy))
+                {
+                    explicitlyConstrained.Add(source);
+                    if (constraint.target == null)
+                    {
+                        Add(report, "WARNING", "ORIENTATION_TARGET_MISSING", source.path,
+                            "SceneOrientationConstraint has no target. Assign the object this prop should face, or remove the stale constraint.");
+                        continue;
+                    }
+                    var target = objects.FirstOrDefault(candidate => constraint.target == candidate.root || constraint.target.IsChildOf(candidate.root));
+                    if (target == null)
+                    {
+                        Add(report, "WARNING", "ORIENTATION_TARGET_NOT_RENDERED", source.path,
+                            $"SceneOrientationConstraint target {constraint.target.name} is not a rendered scene object. Target the visible destination or remove the constraint.");
+                        continue;
+                    }
+                    LintOrientationEdge(source, target, constraint.transform, constraint.direction, constraint.maximumYawError,
+                        constraint.maximumDistance, "ORIENTATION_CONSTRAINT_MISMATCH", report);
+                }
+            }
+
+            // Inferred edges are deliberately narrow: they make the common
+            // chair/table and stair/destination failures visible without
+            // pretending that a name alone establishes every scene's intent.
+            foreach (var seat in objects.Where(item => !explicitlyConstrained.Contains(item) && HasAny(item.path, "chair", "bench")))
+            {
+                var surface = NearestOrientationTarget(seat, objects, "table", "desk", "altar");
+                if (surface != null)
+                    LintOrientationEdge(seat, surface, seat.root, Videing.SceneOrientationConstraint.Direction.FaceTarget, 55f, 4f,
+                        "ORIENTATION_SEAT_AWAY_FROM_SURFACE", report);
+            }
+            foreach (var stairs in objects.Where(item => !explicitlyConstrained.Contains(item) && HasAny(item.path, "stair", "steps", "ramp")))
+            {
+                var destination = NearestOrientationTarget(stairs, objects, "throne", "dais", "platform", "altar", "door", "gate", "entrance");
+                if (destination != null)
+                    LintOrientationEdge(stairs, destination, stairs.root, Videing.SceneOrientationConstraint.Direction.FaceTarget, 50f, 6f,
+                        "ORIENTATION_STAIRS_AWAY_FROM_DESTINATION", report);
+            }
+        }
+
+        /// <summary>
+        /// Label-free continuity heuristic for route-like geometry. It only
+        /// considers two close, end-to-end objects that are both substantially
+        /// longer along their local forward axis. If one faces backwards while
+        /// its neighbour faces along the connection, a half-turn makes the pair
+        /// continuous and is therefore worth inspecting. This deliberately does
+        /// not run on square props, seats, or explicitly constrained objects.
+        /// </summary>
+        private static void LintDirectionalContinuityGraph(List<SpatialObject> objects, Report report)
+        {
+            var unconstrained = objects.Where(item => item.root.GetComponentInChildren<Videing.SceneOrientationConstraint>(true) == null).ToArray();
+            for (var first = 0; first < unconstrained.Length; first++)
+            for (var second = first + 1; second < unconstrained.Length; second++)
+            {
+                var a = unconstrained[first];
+                var b = unconstrained[second];
+                if (SceneGeometry.HorizontalBoundsGap(a.bounds, b.bounds) > 0.65f || Mathf.Abs(a.bounds.min.y - b.bounds.min.y) > 0.5f)
+                    continue;
+                LintDirectionalContinuityEdge(a, b, report);
+                LintDirectionalContinuityEdge(b, a, report);
+            }
+        }
+
+        private static void LintDirectionalContinuityEdge(SpatialObject source, SpatialObject neighbour, Report report)
+        {
+            if (!IsForwardElongated(source) || !IsForwardElongated(neighbour))
+                return;
+            var connection = SceneGeometry.Horizontal(neighbour.bounds.center - source.bounds.center);
+            if (connection.sqrMagnitude < 0.01f)
+                return;
+            connection.Normalize();
+            var sourceAlignment = Vector3.Dot(SceneGeometry.Horizontal(source.root.forward).normalized, connection);
+            var neighbourAlignment = Vector3.Dot(SceneGeometry.Horizontal(neighbour.root.forward).normalized, connection);
+            // Current source points away; rotating it 180° makes both forward
+            // axes follow the same end-to-end connection.
+            if (sourceAlignment < -0.80f && neighbourAlignment > 0.80f)
+                Add(report, "WARNING", "ORIENTATION_CONTINUITY_BREAK", source.path + " -> " + neighbour.path,
+                    $"Close, forward-elongated geometry is end-to-end with {neighbour.root.name}, but {source.root.name} faces {Mathf.Acos(sourceAlignment) * Mathf.Rad2Deg:F1}° away from that connection. A 180° yaw flip would make their route direction continuous; inspect the authored forward axis and placement.");
+        }
+
+        private static bool IsForwardElongated(SpatialObject item)
+        {
+            var size = item.localSize;
+            return size.z >= 0.25f && size.z >= size.x * 1.35f;
+        }
+
+        private static Bounds RootLocalBounds(Transform root, IEnumerable<Renderer> renderers)
+        {
+            var hasBounds = false;
+            var localBounds = new Bounds();
+            foreach (var renderer in renderers)
+            {
+                var worldBounds = renderer.bounds;
+                foreach (var x in new[] { worldBounds.min.x, worldBounds.max.x })
+                foreach (var y in new[] { worldBounds.min.y, worldBounds.max.y })
+                foreach (var z in new[] { worldBounds.min.z, worldBounds.max.z })
+                {
+                    var point = root.InverseTransformPoint(new Vector3(x, y, z));
+                    if (!hasBounds) { localBounds = new Bounds(point, Vector3.zero); hasBounds = true; }
+                    else localBounds.Encapsulate(point);
+                }
+            }
+            return localBounds;
+        }
+
+        private static SpatialObject NearestOrientationTarget(SpatialObject source, IEnumerable<SpatialObject> objects, params string[] keywords)
+        {
+            return objects.Where(candidate => candidate != source && HasAny(candidate.path, keywords))
+                .Select(candidate => new { candidate, distance = SceneGeometry.HorizontalDistance(source.bounds.center, candidate.bounds.center) })
+                .Where(candidate => candidate.distance > 0.05f)
+                .OrderBy(candidate => candidate.distance).ThenBy(candidate => candidate.candidate.path, StringComparer.Ordinal)
+                .Select(candidate => candidate.candidate).FirstOrDefault();
+        }
+
+        private static void LintOrientationEdge(SpatialObject source, SpatialObject target, Transform facingTransform,
+            Videing.SceneOrientationConstraint.Direction direction, float maximumYawError, float maximumDistance, string code, Report report)
+        {
+            var targetDirection = SceneGeometry.Horizontal(target.bounds.center - facingTransform.position);
+            var distance = targetDirection.magnitude;
+            if (distance < 0.05f || (maximumDistance > 0f && distance > maximumDistance))
+                return;
+            if (direction == Videing.SceneOrientationConstraint.Direction.FaceAwayFromTarget)
+                targetDirection = -targetDirection;
+            var error = SceneGeometry.HorizontalAngle(facingTransform.forward, targetDirection);
+            if (error <= Mathf.Clamp(maximumYawError, 1f, 180f))
+                return;
+            var expectation = direction == Videing.SceneOrientationConstraint.Direction.FaceTarget ? "face" : "face away from";
+            Add(report, "WARNING", code, source.path + " -> " + target.path,
+                $"{source.root.name} should {expectation} {target.root.name}, but its forward axis is {error:F1}° off at {distance:F2}m horizontal separation. Correct its root yaw/model-forward conversion or its orientation contract.");
         }
 
         private static void LintContactGraph(List<SpatialObject> objects, Report report)
@@ -550,8 +816,14 @@ namespace Videing.Editor
                 var tilt = Vector3.Angle(item.root.up, Vector3.up);
                 if (tilt > 5f)
                     Add(report, "WARNING", "SUBJECT_TILTED", item.path, $"Hero root is tilted {tilt:F1}° away from world up.");
-                if (subject.expectedTravelDirection.sqrMagnitude > 0.001f && Vector3.Angle(item.root.forward, subject.expectedTravelDirection.normalized) > 20f)
+                var usesDefaultVisibleForward = Vector3.Angle(subject.visibleForwardLocalAxis, Vector3.forward) < .1f;
+                if (usesDefaultVisibleForward && subject.expectedTravelDirection.sqrMagnitude > 0.001f && Vector3.Angle(item.root.forward, subject.expectedTravelDirection.normalized) > 20f)
                     Add(report, "WARNING", "SUBJECT_FORWARD_MISMATCH", item.path, "Hero forward axis differs from the declared travel direction by over 20°. Correct model-forward conversion or root rotation.");
+                var visibleForward = item.root.TransformDirection(subject.visibleForwardLocalAxis);
+                if (subject.expectedTravelDirection.sqrMagnitude > 0.001f && visibleForward.sqrMagnitude > 0.001f &&
+                    Vector3.Angle(visibleForward, subject.expectedTravelDirection.normalized) > 20f)
+                    Add(report, "ERROR", "SUBJECT_VISIBLE_FORWARD_MISMATCH", item.path,
+                        "The declared visible model-forward axis differs from travel by over 20°. Correct the imported-model axis conversion or root rotation; root +Z alone is not sufficient evidence.");
                 if (floor != null)
                 {
                     var gap = item.bounds.min.y - floor.bounds.max.y;
@@ -564,7 +836,7 @@ namespace Videing.Editor
                         Add(report, "WARNING", "SUBJECT_OUTSIDE_ROOM_FOOTPRINT", item.path,
                             $"Hero bounds {item.bounds.min}..{item.bounds.max} leave the floor footprint {floor.bounds.min}..{floor.bounds.max}. Keep the full travel path inside the room.");
                     var corridorHalfWidth = item.bounds.size.x * 0.65f + 0.2f;
-                    foreach (var obstacle in objects.Where(candidate => candidate != item && HasAny(candidate.path, "table", "rug")))
+                    foreach (var obstacle in objects.Where(candidate => candidate != item && HasAny(candidate.path, "table")))
                     {
                         var intersectsAisle = obstacle.bounds.max.x >= item.root.position.x - corridorHalfWidth && obstacle.bounds.min.x <= item.root.position.x + corridorHalfWidth &&
                                               obstacle.bounds.max.z >= floor.bounds.min.z && obstacle.bounds.min.z <= floor.bounds.max.z;
@@ -585,6 +857,46 @@ namespace Videing.Editor
             }
         }
 
+        private static void LintTraversalContracts(IEnumerable<GameObject> roots, List<SpatialObject> objects, string scenePath, Report report)
+        {
+            foreach (var contract in roots.SelectMany(root => root.GetComponentsInChildren<Videing.VideoTraversalContract>(true)))
+            {
+                var path = scenePath + ":" + HierarchyPath(contract.transform);
+                if (contract.subject == null)
+                {
+                    Add(report, "ERROR", "TRAVERSAL_SUBJECT_MISSING", path, "VideoTraversalContract has no subject.");
+                    continue;
+                }
+                var subject = objects.FirstOrDefault(item => item.root == contract.subject);
+                if (subject == null)
+                {
+                    Add(report, "ERROR", "TRAVERSAL_SUBJECT_UNRENDERABLE", path, "Traversal subject has no renderable spatial node.");
+                    continue;
+                }
+                var keywords = (contract.obstacleKeywords ?? Array.Empty<string>()).Where(keyword => !string.IsNullOrWhiteSpace(keyword)).ToArray();
+                if (keywords.Length == 0)
+                {
+                    Add(report, "WARNING", "TRAVERSAL_OBSTACLES_UNDECLARED", path, "Traversal has no obstacle keywords; declare the geometry classes that must remain clear.");
+                    continue;
+                }
+                var obstacles = objects.Where(item => item != subject && HasAny(item.path, keywords)).ToArray();
+                for (var sample = 0; sample <= Mathf.Max(2, contract.samples); sample++)
+                {
+                    var progress = sample / (float)Mathf.Max(2, contract.samples);
+                    var offset = Vector3.Lerp(contract.start, contract.end, progress) - contract.subject.position;
+                    var swept = subject.bounds;
+                    swept.center += offset;
+                    swept.Expand(contract.clearance * 2f);
+                    foreach (var obstacle in obstacles)
+                    {
+                        if (!swept.Intersects(obstacle.bounds)) continue;
+                        Add(report, "ERROR", "TRAVERSAL_OBSTACLE_COLLISION", path + " <-> " + obstacle.path,
+                            $"Sample {sample}/{Mathf.Max(2, contract.samples)} sweeps {contract.subject.name} into {obstacle.root.name}. Repair the route, elevation, or obstacle placement before rendering.");
+                    }
+                }
+            }
+        }
+
         private static void LintSubjectFraming(List<SpatialObject> objects, Report report)
         {
             var camera = Camera.main;
@@ -592,6 +904,19 @@ namespace Videing.Editor
             foreach (var item in objects.Where(candidate => candidate.root.GetComponent<Videing.VideoSubject>() != null))
             {
                 var bounds = item.bounds;
+                var subjectRenderers = item.root.GetComponentsInChildren<Renderer>(true);
+                if (!CameraQuality.CanRenderAnyRenderer(camera, subjectRenderers))
+                {
+                    Add(report, "WARNING", "SUBJECT_CAMERA_LAYER_EXCLUDED", item.path,
+                        "MainCamera culling mask excludes every enabled hero-renderer layer. Include a hero layer before assessing framing; projected bounds alone do not prove it will render.");
+                    continue;
+                }
+                if (!CameraQuality.CanKeepAnyRendererWithinLayerCullDistance(camera, subjectRenderers))
+                {
+                    Add(report, "WARNING", "SUBJECT_LAYER_CULL_DISTANCE_EXCEEDED", item.path,
+                        "MainCamera layerCullDistances removes every enabled hero renderer before its bounds can reach the frame. Increase that layer's distance or use zero to inherit the far clip plane.");
+                    continue;
+                }
                 var corners = new[]
                 {
                     new Vector3(bounds.min.x, bounds.min.y, bounds.min.z), new Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
@@ -612,6 +937,9 @@ namespace Videing.Editor
                 if (minX < 0.03f || maxX > 0.97f || minY < 0.03f || maxY > 0.97f)
                     Add(report, "WARNING", "SUBJECT_UNSAFE_FRAME_EDGE", item.path,
                         $"Hero projects to viewport x={minX:F2}..{maxX:F2}, y={minY:F2}..{maxY:F2}; keep a 3% frame-edge clearance unless the crop is deliberate.");
+                else if (CameraQuality.ExcessiveHeroHeadroom(maxY))
+                    Add(report, "WARNING", "SUBJECT_HEADROOM_EXCESSIVE", item.path,
+                        $"Hero top reaches only viewport y={maxY:F2}, leaving over half the frame above it. Tighten/reposition the camera unless the negative space is an intentional staging choice.");
                 if ((maxX - minX) * (maxY - minY) < 0.01f)
                     Add(report, "WARNING", "SUBJECT_TOO_SMALL_IN_FRAME", item.path,
                         $"Hero occupies under 1% of the viewport bounding rectangle ({(maxX - minX) * (maxY - minY):P2}). Tighten focal length or camera distance for a character-focused shot.");

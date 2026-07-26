@@ -1,0 +1,39 @@
+{
+  "name": "product-composition-example",
+  "focus_class": "product",
+  "minimum_component_pixels": 16,
+  "detector_review": {
+    "expected_classes": ["product", "support", "label"],
+    "minimum_score": 0.35,
+    "query_aliases": {
+      "support": ["plate", "pedestal", "box"]
+    }
+  },
+  "temporal": {
+    "max_focus_centroid_step": 0.15,
+    "min_focus_temporal_iou": 0.10,
+    "safe_area_margin": 0.08
+  },
+  "reference_thresholds": {
+    "min_macro_iou": 0.45,
+    "min_focus_iou": 0.35,
+    "max_focus_centroid_distance": 0.08,
+    "min_focus_bbox_iou": 0.65,
+    "min_focus_boundary_f1": 0.60,
+    "min_focus_area_ratio": 0.85,
+    "max_focus_area_ratio": 1.15,
+    "min_class_iou": 0.25,
+    "max_relation_drift": 0.10
+  },
+  "relations": [
+    { "name": "product_to_support", "source": "product", "target": "support" },
+    { "name": "product_to_label", "source": "product", "target": "label" }
+  ],
+  "classes": [
+    { "name": "background", "rgb": [0, 0, 0], "background": true },
+    { "name": "product", "rgb": [255, 0, 0] },
+    { "name": "support", "rgb": [0, 255, 255] },
+    { "name": "label", "rgb": [0, 255, 0] },
+    { "name": "other_geometry", "rgb": [255, 0, 255] }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "profile": "observatory-exterior-example",
+  "dimensions": {
+    "width": 1672,
+    "height": 941
+  },
+  "classes": [
+    {
+      "name": "background",
+      "pixels": 1237564,
+      "coverage": 0.7865779558547611,
+      "prompted": false
+    },
+    {
+      "name": "tower",
+      "pixels": 173658,
+      "coverage": 0.11037453792921101,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 1,
+      "sam2_score": 0.9888021945953369
+    },
+    {
+      "name": "dome",
+      "pixels": 86344,
+      "coverage": 0.054879009910051915,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 2,
+      "sam2_score": 0.9949383735656738
+    },
+    {
+      "name": "entrance",
+      "pixels": 39551,
+      "coverage": 0.02513804920958565,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 3,
+      "sam2_score": 0.9789302349090576
+    },
+    {
+      "name": "sign",
+      "pixels": 9334,
+      "coverage": 0.005932556732377752,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 4,
+      "sam2_score": 0.9853324294090271
+    },
+    {
+      "name": "platform",
+      "pixels": 26901,
+      "coverage": 0.01709789036401263,
+      "prompted": true,
+      "point_count": 0,
+      "has_box": true,
+      "prompt_frame": 0,
+      "z_order": 5,
+      "sam2_score": 0.742913544178009
+    },
+    {
+      "name": "other_geometry",
+      "pixels": 0,
+      "coverage": 0.0,
+      "prompted": false
+    }
+  ]
+}

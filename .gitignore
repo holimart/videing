@@ -16,5 +16,9 @@ Recordings/
 *.mov
 *.webm
 
+# Python execution caches
+__pycache__/
+*.py[cod]
+
 # Keep the location template, not machine-specific overrides.
 .env.local

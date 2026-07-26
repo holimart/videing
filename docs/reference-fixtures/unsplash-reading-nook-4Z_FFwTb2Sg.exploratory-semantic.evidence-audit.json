@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "profile": "reading-nook-interior-example",
+  "minimum_sam2_score": 0.7,
+  "pipeline": {
+    "automatic_proposals_used": true,
+    "source": "/mnt/rest5/videing/assets/processed/reference-fixtures/unsplash-reading-nook-4Z_FFwTb2Sg.jpg"
+  },
+  "classes": [
+    {
+      "class": "chair",
+      "detected": true,
+      "detector_score": 0.751479,
+      "meets_minimum_detector_score": true,
+      "prompted": true,
+      "pixels": 243959,
+      "coverage": 0.0762371875,
+      "sam2_score": 0.9049713015556335
+    },
+    {
+      "class": "floor_lamp",
+      "detected": true,
+      "detector_score": 0.602584,
+      "meets_minimum_detector_score": true,
+      "prompted": true,
+      "pixels": 261224,
+      "coverage": 0.0816325,
+      "sam2_score": 0.980124831199646
+    },
+    {
+      "class": "window",
+      "detected": true,
+      "detector_score": 0.579067,
+      "meets_minimum_detector_score": true,
+      "prompted": true,
+      "pixels": 1135383,
+      "coverage": 0.3548071875,
+      "sam2_score": 0.9678613543510437
+    },
+    {
+      "class": "radiator",
+      "detected": true,
+      "detector_score": 0.796653,
+      "meets_minimum_detector_score": true,
+      "prompted": true,
+      "pixels": 77420,
+      "coverage": 0.02419375,
+      "sam2_score": 0.9340225458145142
+    },
+    {
+      "class": "plant",
+      "detected": false,
+      "detector_score": null,
+      "meets_minimum_detector_score": false,
+      "prompted": false,
+      "pixels": 0,
+      "coverage": 0.0,
+      "sam2_score": null
+    }
+  ],
+  "recommendations": [
+    {
+      "code": "EXPLORATORY_PROPOSALS_USED",
+      "target": "segmentation_pipeline",
+      "priority": 70,
+      "observed": true,
+      "action": "Do not promote this mask to canonical reference evidence until a human reviews and approves prompts."
+    },
+    {
+      "code": "DETECTOR_EVIDENCE_WEAK_OR_MISSING",
+      "target": "plant",
+      "priority": 66,
+      "observed": {
+        "detected": false,
+        "score": null
+      },
+      "action": "Inspect the source and explicitly add, revise, or reject a prompt; detector absence is not class absence."
+    }
+  ]
+}

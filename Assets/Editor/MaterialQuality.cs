@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEditor;
 
 namespace Videing.Editor
 {
@@ -18,6 +19,16 @@ namespace Videing.Editor
                 return false;
             var value = material.GetFloat(property);
             return float.IsNaN(value) || float.IsInfinity(value) || value < 0f || value > 1f;
+        }
+
+        public static bool NormalMapImporterInvalid(TextureImporter importer)
+        {
+            return importer != null && (importer.textureType != TextureImporterType.NormalMap || importer.sRGBTexture);
+        }
+
+        public static bool ColorTextureImporterInvalid(TextureImporter importer)
+        {
+            return importer != null && !importer.sRGBTexture;
         }
     }
 }

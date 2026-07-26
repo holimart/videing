@@ -1,0 +1,31 @@
+{
+  "name": "dining-tabletop-rich-props-example",
+  "focus_class": "food",
+  "minimum_component_pixels": 16,
+  "detector_review": {
+    "expected_classes": ["table", "food", "drink", "plate", "cutlery"],
+    "minimum_score": 0.25,
+    "query_aliases": {
+      "food": ["pancake", "bread", "fruit", "breakfast"],
+      "drink": ["cup", "mug", "glass", "bottle"],
+      "plate": ["dish", "bowl"],
+      "cutlery": ["fork", "knife", "spoon"]
+    }
+  },
+  "temporal": { "max_focus_centroid_step": 0.20, "min_focus_temporal_iou": 0.05, "safe_area_margin": 0.03 },
+  "reference_thresholds": { "min_macro_iou": 0.30, "min_focus_iou": 0.20, "max_focus_centroid_distance": 0.15, "min_focus_bbox_iou": 0.35, "min_focus_boundary_f1": 0.35, "min_focus_area_ratio": 0.50, "max_focus_area_ratio": 1.80, "min_class_iou": 0.15, "max_relation_drift": 0.20 },
+  "relations": [
+    { "name": "food_on_table", "source": "food", "target": "table" },
+    { "name": "drink_on_table", "source": "drink", "target": "table" },
+    { "name": "plate_on_table", "source": "plate", "target": "table" }
+  ],
+  "classes": [
+    { "name": "background", "rgb": [0, 0, 0], "background": true },
+    { "name": "table", "rgb": [0, 255, 255] },
+    { "name": "food", "rgb": [255, 128, 0] },
+    { "name": "drink", "rgb": [0, 128, 255] },
+    { "name": "plate", "rgb": [255, 255, 0] },
+    { "name": "cutlery", "rgb": [192, 192, 192] },
+    { "name": "other_geometry", "rgb": [255, 0, 255] }
+  ]
+}

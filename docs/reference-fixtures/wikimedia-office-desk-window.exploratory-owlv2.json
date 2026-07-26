@@ -1,0 +1,48 @@
+{
+  "source": "OWLv2 local open-vocabulary proposal; review every box before SAM2",
+  "profile": "workspace-interior-video-example",
+  "provenance": {
+    "image": "/mnt/rest5/videing/assets/processed/reference-fixtures/wikimedia-office-desk-window.jpg",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Wikimedia_Foundation_office_in_San_Francisco_-_External_view_and_a_working_desk.jpg",
+    "source_author": "सरोज कुमार ढकाल",
+    "license": "CC BY-SA 3.0",
+    "downloaded_utc": "2026-07-26",
+    "sha256": "1474cafbefec8bdd51340c7e9cc2c0d5603302afab83b32250313e847a8b2137",
+    "width": 1280,
+    "height": 960,
+    "model_directory": "/mnt/rest5/videing/assets/processed/models/owlv2-base-patch16-ensemble",
+    "threshold": 0.1,
+    "device": "cuda",
+    "detector": "OWLv2",
+    "query_template": "{query}",
+    "local_files_only": true
+  },
+  "classes": [
+    {"name": "desk", "box": [135.94, 625.51, 760.19, 778.53], "z_order": 2, "frame": 0, "detector_score": 0.372963, "detector_query": "desk"},
+    {"name": "chair", "box": [526.2, 897.69, 618.65, 959.06], "z_order": 3, "frame": 0, "detector_score": 0.23611, "detector_query": "chair"},
+    {"name": "window", "box": [148.09, 124.79, 769.27, 623.43], "z_order": 5, "frame": 0, "detector_score": 0.533583, "detector_query": "window"}
+  ],
+  "detector_review": {
+    "expected_classes": ["laptop", "desk", "chair", "plant", "window"],
+    "minimum_score": 0.35,
+    "duplicate_box_iou": 0.85,
+    "evidence": [
+      {"name": "laptop", "detected": false, "detector_score": null, "meets_minimum_score": false},
+      {"name": "desk", "detected": true, "detector_score": 0.372963, "meets_minimum_score": true},
+      {"name": "chair", "detected": true, "detector_score": 0.23611, "meets_minimum_score": false},
+      {"name": "plant", "detected": false, "detector_score": null, "meets_minimum_score": false},
+      {"name": "window", "detected": true, "detector_score": 0.533583, "meets_minimum_score": true}
+    ],
+    "missing_or_weak_classes": ["laptop", "chair", "plant"],
+    "duplicate_box_pairs": [],
+    "action": "Missing/weak evidence or nearly duplicate cross-class boxes are annotation-review signals, not evidence that a scene class is absent."
+  },
+  "depth_probe": {
+    "map": "/mnt/rest5/videing/assets/processed/reference-fixtures/wikimedia-office-desk-window.depth-anything-v2-small.png",
+    "map_sha256": "322e5f070c023692353a3be128afaa6b668fa2dab5055b690e17a5534e3fdf45",
+    "provenance": "/mnt/rest5/videing/assets/processed/reference-fixtures/wikimedia-office-desk-window.depth-anything-v2-small.png.provenance.json",
+    "model": "depth-anything/Depth-Anything-V2-Small-hf",
+    "review_state": "relative-depth input only; it is not metric geometry or a canonical scene layout"
+  },
+  "review_state": "exploratory only; no SAM2 prompt or semantic mask is canonical without explicit box review"
+}

@@ -1,0 +1,74 @@
+{
+  "source": "Grounding DINO local open-vocabulary proposal; review every box before SAM2",
+  "profile": "observatory-exterior-example",
+  "provenance": {
+    "image": "docs/reference-fixtures/observatory-exterior-v1.png",
+    "model_directory": "/mnt/rest5/videing/assets/processed/models/grounding-dino-tiny",
+    "threshold": 0.35,
+    "text_threshold": 0.25,
+    "device": "cuda",
+    "local_files_only": true
+  },
+  "classes": [
+    {
+      "name": "tower",
+      "box": [
+        492.32,
+        73.5,
+        1156.07,
+        711.34
+      ],
+      "z_order": 1,
+      "frame": 0,
+      "detector_score": 0.764384
+    },
+    {
+      "name": "dome",
+      "box": [
+        553.05,
+        74.82,
+        1085.43,
+        322.44
+      ],
+      "z_order": 2,
+      "frame": 0,
+      "detector_score": 0.710492
+    },
+    {
+      "name": "entrance",
+      "box": [
+        692.56,
+        435.13,
+        929.9,
+        682.54
+      ],
+      "z_order": 3,
+      "frame": 0,
+      "detector_score": 0.756634
+    },
+    {
+      "name": "sign",
+      "box": [
+        728.97,
+        354.01,
+        897.0,
+        419.31
+      ],
+      "z_order": 4,
+      "frame": 0,
+      "detector_score": 0.392317
+    },
+    {
+      "name": "platform",
+      "box": [
+        304.56,
+        682.42,
+        1387.13,
+        777.25
+      ],
+      "z_order": 5,
+      "frame": 0,
+      "detector_score": 0.36283
+    }
+  ]
+}
