@@ -1,0 +1,31 @@
+{
+  "character_id": "character-001",
+  "consent": {
+    "confirmed": true,
+    "record_id": "replace-with-your-consent-record-id",
+    "scope": "Approved fictional production and specified local models only"
+  },
+  "immutable_traits": [
+    "hair shape and color",
+    "approximate height and proportions"
+  ],
+  "mutable_wardrobe": [
+    "blue jacket",
+    "work clothes"
+  ],
+  "references": [
+    {
+      "path": "references/front.png",
+      "role": "front"
+    },
+    {
+      "path": "references/full-body.png",
+      "role": "full-body"
+    }
+  ],
+  "voice": {
+    "consent_record_id": "replace-if-voice-is-used",
+    "language": "en",
+    "model_id": null
+  }
+}

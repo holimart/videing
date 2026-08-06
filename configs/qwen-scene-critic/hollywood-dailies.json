@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "hollywood-dailies",
+  "scene_brief": "A cinematic Unity render. Evaluate the supplied frames as a professional dailies reviewer: readable subject staging, credible spatial relationships, motivated lighting, coherent materials, and intentional camera composition.",
+  "modules": [
+    "subject_motion_and_posture",
+    "geometry_and_spatial_plausibility",
+    "cinematic_finish"
+  ],
+  "allowed_dimensions": [
+    "subject_motion",
+    "geometry",
+    "composition",
+    "camera",
+    "lighting",
+    "materials",
+    "continuity"
+  ]
+}

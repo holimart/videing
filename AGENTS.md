@@ -13,6 +13,7 @@
 - Appearance, class-conditioned material contrast, structural RGB/edges, local DINOv2 perceptual features, and shot-boundary detection.
 - Relative-depth rank/order, semantic class front/back relationships, discontinuity-edge F1, temporal agreement, and polarity stability.
 - Generic repair directives, cross-frame candidate aggregation, and iteration accept/reject scoring that includes semantic, appearance, structure, depth, and optional model-trust evidence.
+- Optional local Qwen2.5-VL dailies critic: bounded two-frame packets with source SHA-256 provenance, strict JSON/evidence/frame-ID validation, and module-specific posture, spatial-plausibility, and cinematic-finish review tasks. Qwen is review-only and cannot create repair directives without deterministic or independently reviewed corroboration.
 
 ## Renderer scenes and linting
 

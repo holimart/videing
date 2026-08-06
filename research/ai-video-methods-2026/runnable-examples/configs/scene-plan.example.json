@@ -1,0 +1,27 @@
+{
+  "duration": 18.5,
+  "nominal_clip_duration": 8.0,
+  "scenes": [
+    {
+      "clips_needed": 1,
+      "duration": 8.0,
+      "end": 8.0,
+      "generated_clips": ["/path/to/shot-001.mp4"],
+      "id": "scene-001",
+      "prompt": "A wide establishing shot at sunrise.",
+      "start": 0.0,
+      "transcript": "Opening line."
+    },
+    {
+      "clips_needed": 2,
+      "duration": 10.5,
+      "end": 18.5,
+      "generated_clips": ["/path/to/shot-002a.mp4", "/path/to/shot-002b.mp4"],
+      "id": "scene-002",
+      "prompt": "The same consented character continues through a deliberate cut.",
+      "start": 8.0,
+      "transcript": "A longer second phrase."
+    }
+  ],
+  "schema_version": 1
+}

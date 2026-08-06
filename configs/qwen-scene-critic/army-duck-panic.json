@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "army-duck-panic-dailies",
+  "scene_brief": "A stylized cinematic battlefield beat. A coherent army formation runs downhill toward a fight, notices one clearly readable yellow duck, executes a purposeful 180-degree panic turn without intersections or sideways locomotion, then retreats uphill. The duck must remain spatially clear. The camera should make the setup, reveal, and reversal legible with motivated daylight, readable silhouettes, and intentional composition.",
+  "modules": [
+    "subject_motion_and_posture",
+    "geometry_and_spatial_plausibility",
+    "cinematic_finish"
+  ],
+  "allowed_dimensions": [
+    "subject_motion",
+    "geometry",
+    "composition",
+    "camera",
+    "lighting",
+    "materials",
+    "continuity"
+  ]
+}

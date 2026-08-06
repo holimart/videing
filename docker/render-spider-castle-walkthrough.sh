@@ -106,6 +106,39 @@ python3 "$ROOT_DIR/scripts/aggregate-scene-repair-directives.py" \
   "$OUTPUT_DIR/frames/semantic-appearance/scene-repair-directives.json" \
   "$OUTPUT_DIR/frames/semantic-appearance/scene-repair-candidates.json"
 
+# Qwen is an optional subjective dailies critic.  It never emits automatic
+# repair directives: the strict validator binds every claim to supplied frames,
+# and synthesis writes only review tasks for corroboration by a deterministic
+# checker or a separately reviewed packet.
+case "${QWEN_SCENE_CRITIC_ENABLED:-0}" in
+  0) ;;
+  1)
+    [[ -n "${QWEN_SCENE_CRITIC_PYTHON:-}" && -x "$QWEN_SCENE_CRITIC_PYTHON" ]] || { echo "QWEN_SCENE_CRITIC_PYTHON must name an executable Python runtime." >&2; exit 66; }
+    [[ -n "${QWEN_SCENE_CRITIC_MODEL_DIRECTORY:-}" && -d "$QWEN_SCENE_CRITIC_MODEL_DIRECTORY" ]] || { echo "QWEN_SCENE_CRITIC_MODEL_DIRECTORY must name a model directory." >&2; exit 66; }
+    QWEN_CRITIC_DIR="$OUTPUT_DIR/frames/qwen-scene-critic"
+    QWEN_CRITIC_CONFIG="${QWEN_SCENE_CRITIC_CONFIG:-$ROOT_DIR/configs/qwen-scene-critic/hollywood-dailies.json}"
+    [[ -f "$QWEN_CRITIC_CONFIG" ]] || { echo "QWEN_SCENE_CRITIC_CONFIG does not exist: $QWEN_CRITIC_CONFIG" >&2; exit 66; }
+    mkdir -p "$QWEN_CRITIC_DIR"
+    QWEN_CRITIC_FRAME_ARGS=()
+    if [[ -n "${QWEN_SCENE_CRITIC_FRAME_IDS:-}" ]]; then
+      QWEN_CRITIC_FRAME_ARGS=(--frame-ids "$QWEN_SCENE_CRITIC_FRAME_IDS")
+    fi
+    IFS=',' read -r -a QWEN_CRITIC_MODULES <<< "${QWEN_SCENE_CRITIC_MODULES:-subject_motion_and_posture,geometry_and_spatial_plausibility,cinematic_finish}"
+    for QWEN_CRITIC_MODULE in "${QWEN_CRITIC_MODULES[@]}"; do
+      [[ "$QWEN_CRITIC_MODULE" =~ ^[a-z_]+$ ]] || { echo "invalid QWEN_SCENE_CRITIC_MODULES entry: $QWEN_CRITIC_MODULE" >&2; exit 64; }
+      QWEN_MODULE_DIR="$QWEN_CRITIC_DIR/$QWEN_CRITIC_MODULE"
+      python3 "$ROOT_DIR/scripts/create-qwen-scene-critic-packet.py" "$OUTPUT_DIR/frames" "$QWEN_MODULE_DIR/packet.json" --config "$QWEN_CRITIC_CONFIG" --module "$QWEN_CRITIC_MODULE" "${QWEN_CRITIC_FRAME_ARGS[@]}"
+      if env PYTHONPATH="${QWEN_SCENE_CRITIC_PYTHONPATH:-}" "$QWEN_SCENE_CRITIC_PYTHON" "$ROOT_DIR/scripts/run-qwen-scene-critic-local.py" "$QWEN_MODULE_DIR/packet.json" "$QWEN_MODULE_DIR/raw.json" --model-directory "$QWEN_SCENE_CRITIC_MODEL_DIRECTORY" --max-pixels "${QWEN_SCENE_CRITIC_MAX_PIXELS:-65536}" --max-new-tokens "${QWEN_SCENE_CRITIC_MAX_NEW_TOKENS:-420}"; then
+        python3 "$ROOT_DIR/scripts/validate-qwen-scene-critic.py" "$QWEN_MODULE_DIR/raw.json" "$QWEN_MODULE_DIR/validation.json"
+        python3 "$ROOT_DIR/scripts/synthesize-qwen-scene-critic-review.py" "$QWEN_MODULE_DIR/validation.json" "$QWEN_MODULE_DIR/review-tasks.json"
+      else
+        printf '{"version":1,"status":"unavailable","reason":"local Qwen execution failed; deterministic postprocess checks still completed"}\n' > "$QWEN_MODULE_DIR/validation.json"
+      fi
+    done
+    ;;
+  *) echo "QWEN_SCENE_CRITIC_ENABLED must be 0 or 1." >&2; exit 64 ;;
+esac
+
 if [[ -n "${REFERENCE_APPEARANCE_IMAGE:-}" ]]; then
   [[ -f "$REFERENCE_APPEARANCE_IMAGE" ]] || { echo "REFERENCE_APPEARANCE_IMAGE does not exist: $REFERENCE_APPEARANCE_IMAGE" >&2; exit 66; }
   python3 "$ROOT_DIR/scripts/compare-appearance-reference.py" \

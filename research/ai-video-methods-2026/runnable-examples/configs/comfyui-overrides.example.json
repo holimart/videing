@@ -1,0 +1,10 @@
+{
+  "allowlist": [
+    "6.inputs.text",
+    "7.inputs.seed"
+  ],
+  "values": {
+    "6.inputs.text": "A cleared fictional character walking through a quiet studio set.",
+    "7.inputs.seed": 12345
+  }
+}
